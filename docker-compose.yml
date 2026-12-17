@@ -25,5 +25,26 @@ services:
       timeout: 5s
       retries: 10
 
+  auction-service:
+    build:
+      context: ./services/auction-service
+    environment:
+      DATABASE_URL: postgresql+psycopg://auction_user:auction_pass@postgres:5432/auction_db
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  bidding-service:
+    build:
+      context: ./services/bidding-service
+    environment:
+      AUCTION_SERVICE_URL: http://auction-service:8000
+    ports:
+      - "8001:8001"
+    depends_on:
+      - auction-service
+
 volumes:
   pgdata:
