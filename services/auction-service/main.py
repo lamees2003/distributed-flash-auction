@@ -1,6 +1,6 @@
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from datetime import datetime, timedelta, timezone
 from typing import List
 
@@ -58,8 +58,7 @@ def get_auction(auction_id: int, db: Session = Depends(get_db)):
     if not auction:
         raise HTTPException(status_code=404, detail="Auction not found")
     return auction
-
-    class PriceUpdateRequest(BaseModel):
+class PriceUpdateRequest(BaseModel):
     new_price: float = Field(..., gt=0)
     user_id: str
 
