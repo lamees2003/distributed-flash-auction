@@ -58,3 +58,52 @@ def get_auction(auction_id: int, db: Session = Depends(get_db)):
     if not auction:
         raise HTTPException(status_code=404, detail="Auction not found")
     return auction
+
+    class PriceUpdateRequest(BaseModel):
+    new_price: float = Field(..., gt=0)
+    user_id: str
+
+
+@app.patch(
+    "/auctions/{auction_id}/price",
+    response_model=AuctionResponse,
+    status_code=status.HTTP_200_OK,
+)
+def update_auction_price(
+    auction_id: int,
+    payload: PriceUpdateRequest,
+    db: Session = Depends(get_db),
+):
+    auction = (
+        db.query(Auction)
+        .filter(Auction.id == auction_id)
+        .with_for_update()
+        .first()
+    )
+
+    if not auction:
+        raise HTTPException(status_code=404, detail="Auction not found")
+
+    now = datetime.now(timezone.utc)
+    ends_at = auction.ends_at
+    if ends_at is not None and ends_at.tzinfo is None:
+        ends_at = ends_at.replace(tzinfo=timezone.utc)
+
+    if auction.status != "ACTIVE" or (ends_at is not None and ends_at <= now):
+        raise HTTPException(status_code=409, detail="Auction is not active or has ended")
+
+    if payload.new_price <= auction.current_price:
+        raise HTTPException(
+            status_code=409,
+            detail="new_price must be strictly greater than current_price",
+        )
+
+    auction.current_price = payload.new_price
+    if hasattr(auction, "highest_bidder_id"):
+        auction.highest_bidder_id = payload.user_id
+    elif hasattr(auction, "winner_id"):
+        auction.winner_id = payload.user_id
+
+    db.commit()
+    db.refresh(auction)
+    return auction
